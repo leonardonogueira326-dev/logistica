@@ -83,7 +83,6 @@ def test_mapa_localiza_a_transportadora(monkeypatch):
 @pytest.fixture()
 def quadro(tmp_path, monkeypatch):
     from api.main import app
-    from api.routers import sessions as rs
     from api.session_store import store
 
     monkeypatch.setattr(store, "base_dir", tmp_path, raising=False)

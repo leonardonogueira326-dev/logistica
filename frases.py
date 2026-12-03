@@ -14,7 +14,6 @@ e-mails) por coringas e compara com o que já conhece:
 """
 from __future__ import annotations
 
-import json
 import armazenamento
 import re
 import unicodedata

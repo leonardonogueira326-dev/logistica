@@ -6,7 +6,6 @@ Arquivo: data/configuracao_operacional.json
 
 from __future__ import annotations
 
-import json
 import armazenamento
 from copy import deepcopy
 from pathlib import Path
@@ -113,7 +112,11 @@ def carregar_configuracao(recarregar: bool = False) -> dict[str, Any]:
                 _cache_config = bruto
                 return deepcopy(_cache_config)
         except Exception:
-            pass
+            # Não conseguiu ler AGORA (arquivo preso, sincronização no meio):
+            # nunca trocar a configuração do usuário (frota, horários) pela padrão.
+            if _cache_config is not None:
+                return deepcopy(_cache_config)
+            raise
 
     cfg = _seed_configuracao()
     salvar_configuracao(cfg)

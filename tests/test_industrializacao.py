@@ -59,7 +59,6 @@ def test_ensinar_remessa(tmp_path):
 @pytest.fixture()
 def quadro(tmp_path, monkeypatch):
     from api.main import app
-    from api.routers import sessions as rs
     from api.session_store import store
 
     monkeypatch.setattr(store, "base_dir", tmp_path, raising=False)

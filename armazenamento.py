@@ -222,13 +222,21 @@ def ler(caminho: Path | str) -> Any:
     """Conteúdo do documento. FileNotFoundError se não existe; JSONDecodeError se o arquivo é inválido."""
     caminho = Path(caminho)
     chave = _chave(caminho)
-    if chave is None:
-        return json.loads(caminho.read_text(encoding="utf-8-sig"))
-    with _conexao() as conn:
-        linha = _atual(conn, chave, caminho)
-        if linha is None:
-            raise FileNotFoundError(str(caminho))
-        return json.loads(linha["conteudo"])
+    for tentativa in range(4):
+        try:
+            if chave is None:
+                return json.loads(caminho.read_text(encoding="utf-8-sig"))
+            with _conexao() as conn:
+                linha = _atual(conn, chave, caminho)
+                if linha is None:
+                    raise FileNotFoundError(str(caminho))
+                return json.loads(linha["conteudo"])
+        except PermissionError:
+            # Windows: arquivo preso um instante (antivírus, git sincronizando)
+            if tentativa == 3:
+                raise
+            time.sleep(0.2 * (tentativa + 1))
+    raise AssertionError("inalcançável")
 
 
 def ler_ou(caminho: Path | str, padrao: Any = None) -> Any:

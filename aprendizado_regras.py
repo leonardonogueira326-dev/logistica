@@ -7,7 +7,6 @@ Sem listas aninhadas — compatível com persistência futura.
 
 from __future__ import annotations
 
-import json
 import armazenamento
 import re
 import unicodedata

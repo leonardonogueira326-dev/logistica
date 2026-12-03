@@ -14,7 +14,6 @@ Conferir um VERMELHO grava cliente+transportadora: da próxima vez vem VERDE.
 """
 from __future__ import annotations
 
-import json
 import armazenamento
 import re
 from datetime import datetime

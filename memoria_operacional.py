@@ -7,7 +7,6 @@ Consultada após aprendizado_regras.json e antes do regex.
 
 from __future__ import annotations
 
-import json
 import armazenamento
 import re
 import unicodedata

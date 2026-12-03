@@ -5,7 +5,6 @@ Gestão histórica — arquivamento, idempotência e consulta de pedidos.
 from __future__ import annotations
 
 import hashlib
-import json
 import armazenamento
 from datetime import date, datetime, timezone
 from pathlib import Path
