@@ -292,6 +292,7 @@ def _motor_from_roteirizacao(data: dict[str, Any]) -> MotorLogistica:
     motor.viagens_retorno_habilitadas = list(data.get("viagens_retorno_habilitadas", []))
     motor.veiculos_fechados = list(data.get("veiculos_fechados", []))
     motor.veiculos_nao_sairam = list(data.get("veiculos_nao_sairam", []))
+    motor.nao_entregues = dict(data.get("nao_entregues", {}))
     motor.equipe_por_veiculo = dict(data.get("equipe_por_veiculo", {}))
     motor.sequencia_otimizada = dict(data.get("sequencia_otimizada", {}))
     motor.agenda = dict(data.get("agenda", {}))

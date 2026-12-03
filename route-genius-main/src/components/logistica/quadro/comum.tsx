@@ -112,6 +112,12 @@ export type PropsCardFn = (id: string) => {
   onSelecionar: () => void;
   destaque?: "achou" | "apagado";
   idsArrasto: string[];
+  /** Saiu na rota e voltou sem entregar */
+  naoEntregue?: { obs: string; quando: string };
+  /** Só para carga em caminhão que saiu: abre o registro "não foi entregue" */
+  onNaoEntregue?: () => void;
+  /** Desfaz o "não foi entregue" */
+  onFoiEntregue?: () => void;
 };
 
 export const divisaoDoCard = (onDivisao: AcoesDivisao | undefined, pedido: CardPedido) =>

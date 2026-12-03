@@ -69,6 +69,7 @@ function RoteirizarPage() {
     recomecarMutation,
     fecharMutation,
     naoSaiuMutation,
+    naoEntregueMutation,
     equipeMutation,
     moverMutation,
     anteciparMutation,
@@ -196,6 +197,12 @@ function RoteirizarPage() {
     } finally {
       setOtimizando(false);
     }
+  };
+
+  const handleNaoEntregue = async (idCarga: string, obs: string, naoEntregue: boolean) => {
+    if (!sessionId) return;
+    const r = await naoEntregueMutation.mutateAsync({ sid: sessionId, idCarga, obs, naoEntregue });
+    setLastWarning(r.warning ?? "");
   };
 
   const handleNaoSaiu = async (veiculoId: string, naoSaiu: boolean) => {
@@ -403,6 +410,7 @@ function RoteirizarPage() {
       onDivisao={handleDivisao}
       onFecharVeiculo={handleFecharVeiculo}
       onNaoSaiu={handleNaoSaiu}
+      onNaoEntregue={handleNaoEntregue}
       onEquipe={handleEquipe}
       onAntecipar={handleAntecipar}
       onExportRomaneio={handleExportRomaneioCaminhao}

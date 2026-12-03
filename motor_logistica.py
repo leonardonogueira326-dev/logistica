@@ -81,6 +81,8 @@ class MotorLogistica:
         # Caminhão montado que não saiu (motorista faltou, quebrou): a carga
         # volta para a próxima rota quando o dia seguinte for aberto.
         self.veiculos_nao_sairam: list[str] = []
+        # id_carga -> registro: estava num caminhão que saiu e voltou sem entregar
+        self.nao_entregues: dict[str, dict[str, Any]] = {}
         # vid -> {motorista, ajudante, placa} (vai para o romaneio)
         self.equipe_por_veiculo: dict[str, dict[str, str]] = {}
         # vid -> assinatura (ids na ordem) da última "Otimizar sequência";
@@ -436,6 +438,38 @@ class MotorLogistica:
         if nao_saiu:
             return True, f"{nome} marcado como NÃO SAIU: a carga vai para a próxima rota."
         return True, f"{nome} voltou a contar como saído."
+
+    def marcar_nao_entregue(self, id_carga: str, obs: str, nao_entregue: bool = True) -> tuple[bool, str]:
+        """
+        A carga estava na rota mas voltou: fica registrada com o motivo e, na
+        virada do dia, volta para o quadro (não conta como entregue).
+        """
+        achado = self._localizar_carga(id_carga)
+        chave = str(getattr(achado[1], "id_carga", "") or id_carga) if achado else id_carga
+        if not nao_entregue:
+            if self.nao_entregues.pop(chave, None) is None:
+                return False, "Esta carga não estava marcada como não entregue."
+            return True, "Voltou a contar como entregue."
+        obs = " ".join(str(obs or "").split())
+        if not obs:
+            return False, "Escreva o que aconteceu (fica registrado)."
+        coluna = str(achado[0]) if achado else ""
+        vid = coluna[: -len(config.SUFIXO_VIAGEM_RETORNO)] if coluna.endswith(config.SUFIXO_VIAGEM_RETORNO) else coluna
+        if not achado or vid not in self.itens_por_veiculo and vid not in self.itens_retorno_por_veiculo:
+            return False, "Só dá para marcar carga que está num caminhão."
+        if vid in self.veiculos_nao_sairam:
+            return False, "Este caminhão está como 'não saiu': a carga toda já volta."
+        item = achado[1]
+        nome = next((r.veiculo_nome for r in self.rotas if r.veiculo_id == vid), vid)
+        self.nao_entregues[chave] = {
+            "obs": obs,
+            "quando": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "veiculo_id": vid,
+            "veiculo_nome": nome,
+            "cliente": getattr(item, "cliente", ""),
+            "peso_kg": float(getattr(item, "peso_kg", 0) or 0),
+        }
+        return True, f"Registrado: {getattr(item, 'cliente', '')} voltou ({nome}). Ele volta para o próximo quadro."
 
     def fechar_veiculo(self, veiculo_id: str, fechado: bool = True) -> tuple[bool, str]:
         nome = next((r.veiculo_nome for r in self.rotas if r.veiculo_id == veiculo_id), veiculo_id)
@@ -1288,6 +1322,7 @@ class MotorLogistica:
             "viagens_retorno_habilitadas": list(self.viagens_retorno_habilitadas),
             "veiculos_fechados": list(self.veiculos_fechados),
             "veiculos_nao_sairam": list(self.veiculos_nao_sairam),
+            "nao_entregues": dict(self.nao_entregues),
             "equipe_por_veiculo": dict(self.equipe_por_veiculo),
             "sequencia_otimizada": dict(self.sequencia_otimizada),
             "agenda": dict(self.agenda),

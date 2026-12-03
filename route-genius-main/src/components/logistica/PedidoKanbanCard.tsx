@@ -113,7 +113,13 @@ export function PedidoKanbanCard({
   compacto,
   agendaParada,
   acoesParada,
+  naoEntregue,
+  onNaoEntregue,
+  onFoiEntregue,
 }: {
+  naoEntregue?: { obs: string; quando: string };
+  onNaoEntregue?: () => void;
+  onFoiEntregue?: () => void;
   pedido: CardPedido;
   columnId: string;
   destinos: { id: string; label: string }[];
@@ -267,6 +273,19 @@ export function PedidoKanbanCard({
               )}
             </>
           )}
+          {naoEntregue && (
+            <div
+              className="mt-1 rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive"
+              title={`Registrado em ${naoEntregue.quando}`}
+            >
+              Não entregue (voltou): {naoEntregue.obs}
+            </div>
+          )}
+          {raw.voltou_da_rota && !naoEntregue && (
+            <div className="mt-1 line-clamp-2 rounded bg-rose-500/10 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
+              Voltou da rota: {raw.voltou_da_rota}
+            </div>
+          )}
           {raw.pendente_desde && (
             <div className="mt-1 inline-flex items-center gap-1 rounded bg-rose-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700">
               <Clock className="w-3 h-3" /> {textoPendenteDesde(raw.pendente_desde)}
@@ -374,6 +393,18 @@ export function PedidoKanbanCard({
               </>
             )}
             <DropdownMenuItem onClick={() => onOpenAudit?.(id)}>Ver auditoria</DropdownMenuItem>
+            {(onNaoEntregue || (naoEntregue && onFoiEntregue)) && <DropdownMenuSeparator />}
+            {naoEntregue && onFoiEntregue ? (
+              <DropdownMenuItem onClick={onFoiEntregue}>
+                Foi entregue (desfazer “voltou”)
+              </DropdownMenuItem>
+            ) : (
+              onNaoEntregue && (
+                <DropdownMenuItem className="text-destructive" onClick={onNaoEntregue}>
+                  Não foi entregue (voltou)…
+                </DropdownMenuItem>
+              )
+            )}
             {onDivisao && (
               <>
                 <DropdownMenuSeparator />

@@ -4,6 +4,7 @@ Virada do dia: o que não saiu ontem entra no quadro de hoje.
 Ao abrir o quadro de um dia novo, olhamos o quadro do dia anterior:
 - linha (ou parte dela) que estava num caminhão que SAIU -> foi entregue, fica no histórico;
 - caminhão marcado "não saiu" -> a carga dele volta;
+- carga marcada "não foi entregue" (saiu e voltou) -> volta, com o motivo;
 - o resto que é da logística (pendências, parados, sobras, entregas locais) passa
   para o quadro novo com "pendente desde dd/mm";
 - retira e transportadora que coleta não passam pela logística -> não passam.
@@ -42,12 +43,15 @@ def peso_que_saiu(rote: dict[str, Any] | None) -> dict[str, float]:
     if not rote:
         return {}
     nao_sairam = set(rote.get("veiculos_nao_sairam") or [])
+    voltaram = set(rote.get("nao_entregues") or {})
     saiu: dict[str, float] = {}
     for grupo in ("itens_por_veiculo", "itens_retorno_por_veiculo"):
         for vid, itens in (rote.get(grupo) or {}).items():
             if vid in nao_sairam:
                 continue
             for it in itens:
+                if str(it.get("id_carga") or it.get("id_item") or "") in voltaram:
+                    continue
                 saiu[_id(it)] = saiu.get(_id(it), 0.0) + _f(it.get("peso_kg"))
     return saiu
 
@@ -55,6 +59,12 @@ def peso_que_saiu(rote: dict[str, Any] | None) -> dict[str, float]:
 def pendentes_do_quadro(consolidados: list[dict[str, Any]], rote: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Linhas do quadro anterior que NÃO saíram (com o peso que falta)."""
     saiu = peso_que_saiu(rote)
+    voltou: dict[str, list[str]] = {}
+    for id_carga, reg in ((rote or {}).get("nao_entregues") or {}).items():
+        quando = str(reg.get("quando") or "")[:5]
+        voltou.setdefault(_id({"id_carga": id_carga}), []).append(
+            f"{quando} {reg.get('veiculo_nome', '')}: {reg.get('obs', '')}".strip()
+        )
     ficam: list[dict[str, Any]] = []
     for c in consolidados:
         if str(c.get("status") or "") in STATUS_FORA_DA_LOGISTICA:
@@ -67,6 +77,10 @@ def pendentes_do_quadro(consolidados: list[dict[str, Any]], rote: dict[str, Any]
         if total > 0:
             linha["peso_kg"] = round(resto, 2)
         linha["pendente_desde"] = c.get("pendente_desde") or c.get("data_referencia") or ""
+        if _id(c) in voltou:
+            texto = " | ".join(voltou[_id(c)])
+            linha["voltou_da_rota"] = texto
+            linha["auditoria"] = (str(linha.get("auditoria") or "") + f" | VOLTOU DA ROTA {texto}").strip(" |")
         ficam.append(linha)
     return ficam
 
@@ -89,6 +103,8 @@ def juntar_ao_quadro_novo(
         atual = por_id.get(_id(p))
         if atual is not None:
             atual["pendente_desde"] = p.get("pendente_desde", "")
+            if p.get("voltou_da_rota"):
+                atual["voltou_da_rota"] = p["voltou_da_rota"]
             for campo in DECISOES:
                 if p.get(campo) and (not atual.get(campo) or p.get(campo) == "LIBERADO"):
                     atual[campo] = p[campo]

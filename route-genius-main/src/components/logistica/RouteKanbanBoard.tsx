@@ -93,6 +93,7 @@ export function RouteKanbanBoard({
   compacto = false,
   onOrdem,
   onHorarioCliente,
+  onNaoEntregue,
 }: {
   data: Roteirizacao;
   loading: boolean;
@@ -132,7 +133,14 @@ export function RouteKanbanBoard({
   /** Ordem de entrega escolhida à mão (chaves cliente|cidade) */
   onOrdem?: (veiculoId: string, chaves: string[]) => Promise<void>;
   onHorarioCliente?: (clienteCodigo: string, horario: string) => Promise<void>;
+  /** Carga saiu na rota e voltou sem entregar (obs obrigatória); false desfaz */
+  onNaoEntregue?: (idCarga: string, obs: string, naoEntregue: boolean) => Promise<void>;
 }) {
+  const [naoEntregueModal, setNaoEntregueModal] = useState<{ id: string; nome: string } | null>(
+    null,
+  );
+  const [naoEntregueObs, setNaoEntregueObs] = useState("");
+  const [naoEntregueErro, setNaoEntregueErro] = useState("");
   const [horarioModal, setHorarioModal] = useState<{
     codigo: string;
     nome: string;
@@ -670,12 +678,36 @@ export function RouteKanbanBoard({
     if (outra) setAba(outra.id);
   }, [achados]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const propsCard = (id: string) => ({
-    selecionado: selecionados.has(id),
-    onSelecionar: () => alternarSelecao([id]),
-    destaque: destaqueDe(id),
-    idsArrasto: selecionados.has(id) && selecionados.size > 1 ? [...selecionados] : [id],
-  });
+  // Cargas em caminhão que saiu: podem ser marcadas "não foi entregue (voltou)"
+  const naRota = useMemo(() => {
+    const m = new Map<string, string>();
+    const naoSairam = new Set(data.veiculos_nao_sairam ?? []);
+    for (const grupo of [data.itens_por_veiculo, data.itens_retorno_por_veiculo ?? {}])
+      for (const [vid, itens] of Object.entries(grupo ?? {}))
+        if (!naoSairam.has(vid))
+          for (const it of itens) m.set(getCardId(it as CardPedido), String(it.cliente ?? ""));
+    return m;
+  }, [data.itens_por_veiculo, data.itens_retorno_por_veiculo, data.veiculos_nao_sairam]);
+
+  const propsCard = (id: string) => {
+    const voltou = data.nao_entregues?.[id];
+    return {
+      selecionado: selecionados.has(id),
+      onSelecionar: () => alternarSelecao([id]),
+      destaque: destaqueDe(id),
+      idsArrasto: selecionados.has(id) && selecionados.size > 1 ? [...selecionados] : [id],
+      naoEntregue: voltou ? { obs: voltou.obs, quando: voltou.quando } : undefined,
+      onNaoEntregue:
+        onNaoEntregue && naRota.has(id) && !voltou
+          ? () => {
+              setNaoEntregueModal({ id, nome: naRota.get(id) ?? "" });
+              setNaoEntregueObs("");
+              setNaoEntregueErro("");
+            }
+          : undefined,
+      onFoiEntregue: onNaoEntregue && voltou ? () => void onNaoEntregue(id, "", false) : undefined,
+    };
+  };
 
   const acoesDivisao = onDivisao
     ? {
@@ -1251,6 +1283,53 @@ export function RouteKanbanBoard({
               onClick={() => void confirmarAntecipacao()}
             >
               {antecipando ? "Confirmando…" : "Confirmar antecipação"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!naoEntregueModal} onOpenChange={(o) => !o && setNaoEntregueModal(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Não foi entregue — {naoEntregueModal?.nome}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            A carga estava no caminhão mas voltou. Fica registrado e ela volta para o próximo quadro
+            com este motivo.
+          </p>
+          <textarea
+            className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            autoFocus
+            placeholder="O que aconteceu? (ex.: cliente fechado, recusou a mercadoria, não deu tempo)"
+            value={naoEntregueObs}
+            onChange={(e) => setNaoEntregueObs(e.target.value)}
+          />
+          {naoEntregueErro && <p className="text-sm text-destructive">{naoEntregueErro}</p>}
+          <DialogFooter>
+            <button
+              type="button"
+              className="rounded-md border px-3 py-2 text-sm"
+              onClick={() => setNaoEntregueModal(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground disabled:opacity-50"
+              disabled={!naoEntregueObs.trim()}
+              onClick={async () => {
+                if (!naoEntregueModal || !onNaoEntregue) return;
+                try {
+                  await onNaoEntregue(naoEntregueModal.id, naoEntregueObs.trim(), true);
+                  setNaoEntregueModal(null);
+                } catch (e) {
+                  setNaoEntregueErro(
+                    e instanceof Error ? e.message : "Não foi possível registrar.",
+                  );
+                }
+              }}
+            >
+              Registrar que voltou
             </button>
           </DialogFooter>
         </DialogContent>

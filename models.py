@@ -139,6 +139,8 @@ class PedidoConsolidado:
     entrega_cliente_codigo: str = ""
     # Veio de um dia anterior sem sair (data ISO do 1º dia em que ficou pendente)
     pendente_desde: str = ""
+    # Estava num caminhão que saiu mas NÃO foi entregue (motivo dado pelo operador)
+    voltou_da_rota: str = ""
     cliente: str = ""
     cliente_codigo: str = ""
     peso_kg: float = 0.0
