@@ -356,6 +356,13 @@ def main() -> int:
 
 
 def rodar() -> int:
+    if "--esperar" in sys.argv:
+        # iniciar.bat: espera o sistema responder (1ª vez pode preparar as telas)
+        for _ in range(120):
+            if saude(timeout=3) is not None:
+                return 0
+            time.sleep(2)
+        return 1
     if "--desligar" in sys.argv:
         ok = pedir_desligar()
         print("Sistema desligado." if ok else "O sistema já estava desligado.")
