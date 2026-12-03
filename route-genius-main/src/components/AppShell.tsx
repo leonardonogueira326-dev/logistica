@@ -14,7 +14,10 @@ import {
   PanelLeftOpen,
   Users,
   ShieldAlert,
+  Menu,
+  Search,
 } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { MenuUsuario } from "@/components/MenuUsuario";
 import { useSessao } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -338,7 +341,7 @@ function QuadroDoDia() {
     `${dataBR(x.data_referencia)}${x.solicitacoes.length ? ` · sol. ${x.solicitacoes.map((s) => s.replace(/^0+/, "")).join(", ")}` : ""}`;
   return (
     <select
-      className="h-8 max-w-[300px] rounded-md border border-border bg-card px-2 text-xs"
+      className="h-8 w-full max-w-[300px] rounded-md border border-border bg-card px-2 text-xs"
       title="Quadro do dia (fica no servidor — outro PC pode abrir o mesmo)"
       value={atual ?? ""}
       onChange={(e) => e.target.value && abrir(e.target.value)}
@@ -386,92 +389,150 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
 
+  // Celular e tablet (abaixo de 1024 px): o menu vira gaveta e o topo fica compacto.
+  const [gavetaAberta, setGavetaAberta] = useState(false);
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  useEffect(() => {
+    setGavetaAberta(false);
+    setBuscaAberta(false);
+  }, [pathname]);
+
+  const menu = (
+    <>
+      <div className="px-6 py-5 border-b border-sidebar-border">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-lg bg-sidebar-primary flex items-center justify-center">
+            <Radio className="w-5 h-5 text-sidebar-primary-foreground" />
+          </div>
+          <div>
+            <div className="font-bold text-sm tracking-tight">SF LOGÍSTICA</div>
+            <div className="text-[10px] uppercase tracking-widest text-sidebar-foreground/60">
+              Roteirização IA
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav key={montado ? pathname : "pre"} className="flex-1 px-3 py-4 space-y-1">
+        <div className="px-3 pb-2 text-[10px] uppercase tracking-widest text-sidebar-foreground/50">
+          Operação
+        </div>
+        {itensVisiveis.map((item) => {
+          const active = pathname === item.to;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
+                active
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
+                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              )}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="px-4 py-4 border-t border-sidebar-border text-xs">
+        <div className="font-semibold">Superfine Steel</div>
+        <div className="text-sidebar-foreground/60">Logística · expedição</div>
+      </div>
+    </>
+  );
+
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
       <aside
         className={cn(
           "hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border",
-          !menuOculto && "md:flex",
+          !menuOculto && "lg:flex",
         )}
       >
-        <div className="px-6 py-5 border-b border-sidebar-border">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-lg bg-sidebar-primary flex items-center justify-center">
-              <Radio className="w-5 h-5 text-sidebar-primary-foreground" />
-            </div>
-            <div>
-              <div className="font-bold text-sm tracking-tight">SF LOGÍSTICA</div>
-              <div className="text-[10px] uppercase tracking-widest text-sidebar-foreground/60">
-                Roteirização IA
-              </div>
-            </div>
-          </div>
-        </div>
-        <nav key={montado ? pathname : "pre"} className="flex-1 px-3 py-4 space-y-1">
-          <div className="px-3 pb-2 text-[10px] uppercase tracking-widest text-sidebar-foreground/50">
-            Operação
-          </div>
-          {itensVisiveis.map((item) => {
-            const active = pathname === item.to;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors",
-                  active
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                )}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="px-4 py-4 border-t border-sidebar-border text-xs">
-          <div className="font-semibold">Superfine Steel</div>
-          <div className="text-sidebar-foreground/60">Logística · expedição</div>
-        </div>
+        {menu}
       </aside>
+
+      <Sheet open={gavetaAberta} onOpenChange={setGavetaAberta}>
+        <SheetContent
+          side="left"
+          className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground lg:hidden"
+        >
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          {menu}
+          <div className="flex flex-wrap gap-2 border-t border-sidebar-border bg-card p-3 text-foreground lg:hidden">
+            <StatusIA />
+            <SeloVersao />
+            <StatusSincronizacao />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <div className="flex-1 flex flex-col min-w-0">
         <AvisoVersao />
         <AvisoSincronizacao />
-        <header className="h-16 border-b border-border bg-card flex items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={alternarMenu}
-              title={menuOculto ? "Mostrar o menu lateral" : "Esconder o menu lateral"}
-              aria-label={menuOculto ? "Mostrar o menu lateral" : "Esconder o menu lateral"}
-              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              {menuOculto ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </button>
-            <StatusIA />
-            <SeloVersao />
-            <StatusSincronizacao />
-            <QuadroDoDia />
-            <div className="text-xs text-muted-foreground hidden lg:block">
-              Operação ·{" "}
-              {new Date().toLocaleDateString("pt-BR", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-              })}
+        <header className="border-b border-border bg-card">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 md:h-16 md:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+              <button
+                type="button"
+                onClick={() => setGavetaAberta(true)}
+                title="Menu"
+                aria-label="Abrir o menu"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={alternarMenu}
+                title={menuOculto ? "Mostrar o menu lateral" : "Esconder o menu lateral"}
+                aria-label={menuOculto ? "Mostrar o menu lateral" : "Esconder o menu lateral"}
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
+              >
+                {menuOculto ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+              <div className="hidden shrink-0 items-center gap-3 lg:flex">
+                <StatusIA />
+                <SeloVersao />
+                <StatusSincronizacao />
+              </div>
+              <div className="min-w-0 flex-1 lg:flex-none">
+                <QuadroDoDia />
+              </div>
+              <div className="hidden whitespace-nowrap text-xs text-muted-foreground 2xl:block">
+                Operação ·{" "}
+                {new Date().toLocaleDateString("pt-BR", {
+                  weekday: "long",
+                  day: "2-digit",
+                  month: "long",
+                })}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 md:gap-3">
+              <button
+                type="button"
+                onClick={() => setBuscaAberta((v) => !v)}
+                title="Buscar pedido ou cliente no histórico"
+                aria-label="Buscar no histórico"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted xl:hidden"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+              <HistoricoSearch />
+              <MenuUsuario />
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <HistoricoSearch />
-            <MenuUsuario />
-          </div>
+          {buscaAberta && (
+            <div className="border-t border-border px-3 py-2 xl:hidden">
+              <HistoricoSearch cheia autoFocus />
+            </div>
+          )}
         </header>
         <main className="flex-1 overflow-auto">{bloqueada ? <SoAdministrador /> : children}</main>
       </div>

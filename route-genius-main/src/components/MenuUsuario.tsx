@@ -47,11 +47,13 @@ export function MenuUsuario() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs hover:bg-muted"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-xs hover:bg-muted"
             title="Usuário logado"
           >
             <UserCircle2 className="h-4 w-4 text-muted-foreground" />
-            <span className="max-w-[10rem] truncate font-medium">{usuario.nome}</span>
+            <span className="hidden max-w-[10rem] truncate font-medium sm:inline">
+              {usuario.nome}
+            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">

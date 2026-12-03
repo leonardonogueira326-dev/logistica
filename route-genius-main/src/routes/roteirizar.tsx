@@ -27,6 +27,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getStoredSessionId, useLogisticaSession } from "@/hooks/useLogisticaSession";
+import { useTelaPequena } from "@/hooks/use-tela-pequena";
+import { ConsultaQuadro } from "@/components/logistica/ConsultaQuadro";
 import {
   definirOrdem,
   desfazerQuadro,
@@ -78,6 +80,9 @@ function RoteirizarPage() {
   const queryClient = useQueryClient();
   const [lastWarning, setLastWarning] = useState("");
   const [confirmarRecomeco, setConfirmarRecomeco] = useState(false);
+  // Celular: lista de consulta; "ver o quadro completo" mostra o quadro de montagem mesmo assim.
+  const telaPequena = useTelaPequena();
+  const [quadroCompletoNoCelular, setQuadroCompletoNoCelular] = useState(false);
   const [otimizando, setOtimizando] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportingCaminhaoId, setExportingCaminhaoId] = useState<string | null>(null);
@@ -431,6 +436,62 @@ function RoteirizarPage() {
     </Suspense>
   );
 
+  if (telaPequena && !quadroCompletoNoCelular) {
+    return (
+      <div className="space-y-3 p-3">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">Cargas do dia</h1>
+            <p className="text-xs text-muted-foreground">
+              {data
+                ? `${comCarga.length} ${comCarga.length === 1 ? "caminhão" : "caminhões"} com carga · ${prontos} pronto${prontos === 1 ? "" : "s"} para sair`
+                : "Nenhum quadro montado ainda."}
+            </p>
+          </div>
+          {data && (
+            <div className="inline-flex h-9 shrink-0 rounded-md border p-0.5 text-sm">
+              {(
+                [
+                  ["kanban", LayoutGrid, "Lista"],
+                  ["mapa", Map, "Mapa"],
+                ] as const
+              ).map(([v, Icone, rotulo]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setVisualizacao(v)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded px-2.5",
+                    (visualizacao === "mapa") === (v === "mapa")
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  <Icone className="h-4 w-4" />
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {loading && !data && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </div>
+        )}
+        {data &&
+          (visualizacao === "mapa" ? (
+            mapa
+          ) : (
+            <ConsultaQuadro
+              data={data}
+              onVerQuadroCompleto={() => setQuadroCompletoNoCelular(true)}
+            />
+          ))}
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 lg:p-6 space-y-3">
       {/* ------------------------------------------------ título + ferramentas */}
@@ -443,7 +504,7 @@ function RoteirizarPage() {
               : "Arraste os pedidos para os caminhões."}
           </p>
         </div>
-        <div className="relative">
+        <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={busca}
@@ -453,7 +514,7 @@ function RoteirizarPage() {
               if (e.key === "Escape") setBusca("");
             }}
             placeholder="Buscar cliente ou pedido"
-            className="h-9 w-64 rounded-md border border-input bg-background pl-8 pr-16 text-sm"
+            className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-16 text-sm sm:w-64"
           />
           {busca && (
             <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 text-xs text-muted-foreground">
@@ -536,7 +597,7 @@ function RoteirizarPage() {
 
       {/* ------------------------------------------------ etapas */}
       {data && (
-        <ol className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
           <Etapa
             n={1}
             titulo="Distribuir"
@@ -711,9 +772,9 @@ function RoteirizarPage() {
         (visualizacao === "mapa" ? (
           mapa
         ) : visualizacao === "lado" ? (
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,30%)] items-start gap-4">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,30%)]">
             <div className="min-w-0">{quadro}</div>
-            <div className="sticky top-2">{mapa}</div>
+            <div className="lg:sticky lg:top-2">{mapa}</div>
           </div>
         ) : (
           quadro
