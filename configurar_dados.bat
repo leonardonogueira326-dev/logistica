@@ -11,7 +11,7 @@ where git >nul 2>&1 || (
   pause & exit /b 1
 )
 if exist .git-dados (
-  echo Este PC ja esta ligado aos dados. Use sincronizar.bat.
+  echo Este PC ja esta ligado aos dados. Eles sincronizam sozinhos.
   pause & exit /b 0
 )
 set "REPO=https://github.com/leonardonogueira326-dev/logistica-dados.git"
@@ -36,5 +36,5 @@ if errorlevel 1 (
   %G% checkout -q -f -B main origin/main
 )
 echo.
-echo Pronto: este PC esta ligado aos dados. O iniciar.bat sincroniza sozinho.
+echo Pronto: este PC esta ligado aos dados. O sistema sincroniza sozinho.
 pause

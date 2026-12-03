@@ -2,7 +2,7 @@
 rem ============================================================
 rem  Deixa o CODIGO deste PC igual a ultima versao TESTADA do GitHub
 rem  (branch "estavel", que so anda quando os testes automaticos passam).
-rem  Chamado pelo iniciar.bat e pelo sincronizar.bat.
+rem  Chamado pelo vigia (scripts\vigia.py).
 rem  - Nao depende de "git pull" dar certo: busca a main e troca a
 rem    pasta para ela, mesmo se este PC estiver em outra branch ou
 rem    com arquivos de codigo mexidos.

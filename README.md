@@ -28,10 +28,11 @@ logistica/
 
 Pré-requisitos (uma vez só): [Python 3.10+](https://www.python.org/downloads/) (marque *Add python.exe to PATH*), [Node.js 20+](https://nodejs.org/) e, opcional para a IA, [Ollama](https://ollama.com).
 
-1. **Instalar:** dois cliques em `instalar.bat` (cria o `.venv`, instala as dependências e baixa o modelo de IA).
-2. **Usar:** dois cliques em `iniciar.bat`. Abre http://localhost:8000 (uma janela só — feche para desligar).
-   - **Servidor da empresa:** `iniciar_servidor.bat` — os outros PCs abrem `http://IP-DO-SERVIDOR:8000`. Os quadros do dia ficam no servidor: qualquer PC escolhe o quadro no topo da tela.
-3. **Testar:** `rodar_testes.bat`. Para incluir os PDFs reais nos testes, copie-os para `dados_teste\`.
+1. **Instalar (uma vez por PC):** `instalar.bat` (cria o `.venv` e instala as dependências), `configurar_dados.bat` (liga o PC ao repositório privado de dados) e `instalar_inicio_automatico.bat` (o sistema liga sozinho ao entrar no Windows e cria o atalho "Logistica" na Área de Trabalho).
+2. **Usar:** atalho "Logistica" ou http://localhost:8000; de outro PC da rede, `http://IP-DESTE-PC:8000`. Entra com usuário e senha (o primeiro administrador é criado no próprio PC do sistema).
+   - Roda sem janela (`scripts/vigia.py`): atualiza o código sozinho, sincroniza os dados com o outro PC e religa se cair.
+   - `iniciar.bat` liga e abre o navegador; `desligar.bat` desliga; `remover_inicio_automatico.bat` para de ligar sozinho.
+3. **Testar:** os testes rodam no GitHub a cada mudança. Na mão: `.venv\Scripts\python.exe -m pytest -q tests` (os PDFs de `dados_teste\` entram se estiverem lá).
 
 Arquivos que ficam só no PC (o `.gitignore` bloqueia — são dados da empresa):
 `base-de-clientes.xlsx`, `base-transportadoras.xlsx`, PDFs, XLSB, MSG, `ROTA DIARIA*.xlsx`, `data/cadastro_mestre_geolocalizado.json`, `data/sessions/`.
@@ -51,7 +52,7 @@ O Vite faz proxy de `/api` → `http://127.0.0.1:8000`.
 ### IA local
 
 A IA **ajuda, não decide**: só é consultada quando regras aprendidas, memória e regex não resolvem, e a sugestão sempre passa pela conferência. Sem Ollama o sistema funciona normalmente.
-Modelo padrão: `qwen2.5:3b` (troque em `iniciar.bat` via `LOGISTICA_OLLAMA_MODEL`).
+Modelo padrão: `qwen2.5:3b` (troque pela variável `LOGISTICA_OLLAMA_MODEL`).
 
 ## Testes e catálogo de pegadinhas
 

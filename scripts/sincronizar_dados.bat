@@ -3,7 +3,7 @@ rem ============================================================
 rem  Sincroniza os DADOS da operacao com o repositorio PRIVADO
 rem  logistica-dados (base de clientes, aprendizado, quadros).
 rem  O codigo fica no repositorio publico; os dados nunca vao para ele.
-rem  Chamado pelo iniciar.bat, pelo sincronizar.bat e pelo botao
+rem  Chamado pelo vigia e pelo botao
 rem  "Sincronizar agora" do sistema.
 rem  - Erros do git: logs\sincronizacao.log
 rem  - Resultado (a tela mostra): logs\sincronizacao_status.txt
