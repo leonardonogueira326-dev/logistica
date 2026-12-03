@@ -127,3 +127,19 @@ def test_sem_espelho_o_banco_fica_sozinho(banco, monkeypatch):
     arq = banco / "data" / "frases.json"
     arm.gravar(arq, {"a": 1})
     assert arm.ler(arq) == {"a": 1} and not arq.exists()
+
+
+def test_arquivo_preso_um_instante_le_de_novo(banco, monkeypatch):
+    arq = banco / "data" / "frases.json"
+    arm.gravar(arq, {"a": 1})
+    real = arm._atual
+    falhas = iter([True, True, False])
+
+    def as_vezes_preso(conn, chave, caminho):
+        if next(falhas):
+            raise PermissionError("preso")
+        return real(conn, chave, caminho)
+
+    monkeypatch.setattr(arm, "_atual", as_vezes_preso)
+    monkeypatch.setattr(arm.time, "sleep", lambda s: None)
+    assert arm.ler(arq) == {"a": 1}

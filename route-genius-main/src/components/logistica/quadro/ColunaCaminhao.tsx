@@ -117,7 +117,6 @@ export function ColunaCaminhao({
   const lista = paradas(itens);
   const semLocal = new Set(painel?.sem_localizacao ?? []);
   const check = checklist(rota, painel, equipe, itens, jornadaMax);
-  const teoMin = parseInt(rota.teo_minutos || rota.tempo_total_min || "0", 10) || 0;
   const nome = painel?.nome ?? rota.veiculo_nome;
   const pendentes = check.itens.filter((i) => !i.ok);
   const peso = Number(rota.peso_alocado_kg ?? 0);

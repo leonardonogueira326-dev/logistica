@@ -57,7 +57,8 @@ rem Internet oscilando: tenta ate 3 vezes antes de dar erro
 set /a TENTATIVA=0
 :baixar
 set /a TENTATIVA+=1
-%G% pull -q --rebase origin main >> "%SLOG%" 2>&1
+rem --autostash: o sistema pode ter gravado um arquivo de dados agora ha pouco
+%G% pull -q --rebase --autostash origin main >> "%SLOG%" 2>&1
 if not errorlevel 1 goto enviar
 if exist .git-dados\rebase-merge goto conflito
 if exist .git-dados\rebase-apply goto conflito
@@ -127,9 +128,11 @@ if errorlevel 1 goto sem_juntar
 %G% add -f -- "%~1" >> "%SLOG%" 2>&1
 if errorlevel 1 goto sem_juntar
 echo juntei o aprendizado dos dois PCs em %~1 >> "%SLOG%"
+del /q "logs\conflitos\_base.tmp" "logs\conflitos\_nuvem.tmp" "logs\conflitos\_pc.tmp" 2>nul
 set "JUNTOU=1"
 exit /b 0
 :sem_juntar
+del /q "logs\conflitos\_base.tmp" "logs\conflitos\_nuvem.tmp" "logs\conflitos\_pc.tmp" 2>nul
 set "CONFLITO=1"
 echo conflito em %~1 - fica a versao deste PC; a da nuvem: logs\conflitos\%ARQ%.nuvem-%VOLTAS% >> "%SLOG%"
 %G% show ":2:%~1" > "logs\conflitos\%ARQ%.nuvem-%VOLTAS%" 2>> "%SLOG%"

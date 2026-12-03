@@ -13,7 +13,7 @@ import extract_msg
 
 import config
 from models import EventoEmail
-from normalizador import normalizar_texto, parse_peso_kg
+from normalizador import normalizar_texto
 
 REGEX_DATA = re.compile(r"^\d{2}/\d{2}/\d{4}$")
 

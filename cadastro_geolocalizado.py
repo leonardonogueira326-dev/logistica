@@ -4,7 +4,6 @@ Cadastro mestre geolocalizado — JSON unificado (clientes + transportadoras).
 
 from __future__ import annotations
 
-import json
 import armazenamento
 from copy import deepcopy
 from datetime import date

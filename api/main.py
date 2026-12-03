@@ -29,6 +29,48 @@ app = FastAPI(
     description="Orquestra ingestão, validação, roteirização e configuração operacional.",
 )
 
+# Uma operação por vez em cada quadro do dia. Cada ação lê o quadro, muda e grava
+# de novo: duas ao mesmo tempo (cards arrastados em sequência rápida, duas abas)
+# faziam uma apagar a outra. Leituras simples (GET) não esperam, menos a do quadro
+# montado, que pode gravar (ex.: tira do caminhão a transportadora a definir).
+import re  # noqa: E402
+import threading  # noqa: E402
+
+import anyio  # noqa: E402
+
+_ROTA_DO_QUADRO = re.compile(r"^/api/sessions/([^/]+)(/.*)?$")
+# threading.Lock (e não asyncio.Lock): vale para qualquer laço de eventos e
+# para os testes; a espera roda fora do laço (to_thread) para não travar o servidor.
+_travas_quadro: dict[str, threading.Lock] = {}
+_travas_globais = threading.Lock()  # pedidos manuais, configuração: uma escrita por vez
+_criar_trava = threading.Lock()
+
+
+def _trava_da_requisicao(metodo: str, caminho: str) -> threading.Lock | None:
+    m = _ROTA_DO_QUADRO.match(caminho)
+    if m and m.group(1) not in ("upload",):
+        resto = m.group(2) or ""
+        if metodo != "GET" or resto == "/roteirizacao":
+            with _criar_trava:
+                return _travas_quadro.setdefault(m.group(1), threading.Lock())
+        return None
+    if metodo in ("POST", "PUT", "PATCH", "DELETE") and caminho.startswith(("/api/config", "/api/setup", "/api/pedidos-manuais")):
+        return _travas_globais
+    return None
+
+
+@app.middleware("http")
+async def uma_operacao_por_quadro(request, call_next):
+    trava = _trava_da_requisicao(request.method, request.url.path)
+    if trava is None:
+        return await call_next(request)
+    await anyio.to_thread.run_sync(trava.acquire)
+    try:
+        return await call_next(request)
+    finally:
+        trava.release()
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
