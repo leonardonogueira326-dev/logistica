@@ -364,6 +364,8 @@ class VeiculoSetupSchema(BaseModel):
     tipo: str = "BAU"
     ativo: bool = False
     reserva: bool = False
+    motorista: str = ""  # fixo do caminhão: todo quadro novo já vem com ele
+    ajudante: str = ""
 
 
 class PessoaEquipeSchema(BaseModel):

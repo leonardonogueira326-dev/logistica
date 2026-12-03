@@ -23,6 +23,7 @@ Uso:  armazenamento.ler(caminho) / gravar(caminho, dados) / existe / apagar
 
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 import socket
@@ -38,6 +39,9 @@ RAIZ = Path(__file__).resolve().parent
 ARQUIVO_DB = RAIZ / "data" / "local" / "logistica.db"
 VERSOES_GUARDADAS = 20          # aprendizado, configuração…
 VERSOES_GUARDADAS_QUADRO = 5    # documentos dos quadros do dia (maiores)
+
+# Quem está usando (login), posto pela API a cada pedido; vazio = o próprio sistema.
+USUARIO_ATUAL: contextvars.ContextVar[str] = contextvars.ContextVar("usuario_atual", default="")
 DIAS_VERSOES_QUADRO = 30
 BACKUPS_GUARDADOS = 14
 
@@ -106,6 +110,10 @@ def _conexao() -> Iterator[sqlite3.Connection]:
             if str(db) not in _pronto:
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.executescript(_ESQUEMA)
+                try:  # bancos criados antes do login não têm a coluna
+                    conn.execute("ALTER TABLE alteracoes ADD COLUMN usuario TEXT NOT NULL DEFAULT ''")
+                except sqlite3.OperationalError:
+                    pass
                 _pronto.add(str(db))
             conn.execute("PRAGMA synchronous=NORMAL")
             with conn:  # transação: commit no fim, rollback se der erro
@@ -144,8 +152,8 @@ def _stat(caminho: Path) -> tuple[int, int] | None:
 
 def _registrar(conn: sqlite3.Connection, chave: str, origem: str, tamanho: int) -> None:
     conn.execute(
-        "INSERT INTO alteracoes (quando, pc, chave, origem, tamanho) VALUES (?,?,?,?,?)",
-        (_agora(), socket.gethostname(), chave, origem, tamanho),
+        "INSERT INTO alteracoes (quando, pc, chave, origem, tamanho, usuario) VALUES (?,?,?,?,?,?)",
+        (_agora(), socket.gethostname(), chave, origem, tamanho, USUARIO_ATUAL.get()),
     )
 
 
@@ -434,7 +442,7 @@ def status() -> dict[str, Any]:
         return {"ligado": False}
     with _conexao() as conn:
         docs = conn.execute("SELECT COUNT(*) n, COALESCE(SUM(espelho_pendente),0) p FROM documentos").fetchone()
-        ultima = conn.execute("SELECT quando, pc, chave, origem FROM alteracoes ORDER BY id DESC LIMIT 1").fetchone()
+        ultima = conn.execute("SELECT quando, pc, usuario, chave, origem FROM alteracoes ORDER BY id DESC LIMIT 1").fetchone()
         integro = conn.execute("PRAGMA quick_check").fetchone()[0]
     backups = sorted((db.parent / "backups").glob("logistica-*.db"))
     return {

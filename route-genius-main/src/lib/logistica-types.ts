@@ -491,6 +491,9 @@ export interface VeiculoSetup {
   tipo: string;
   ativo: boolean;
   reserva: boolean;
+  /** Fixos do caminhão: todo quadro novo já vem com eles (dá para trocar no dia). */
+  motorista?: string;
+  ajudante?: string;
 }
 
 export interface PessoaEquipe {
