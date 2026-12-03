@@ -56,3 +56,15 @@ def test_pdf_novo_com_a_mesma_linha_nao_duplica_e_herda_decisoes():
     assert d["data_referencia"] == "2026-06-18"
     assert d["dias_uteis_antecedencia"] == 5  # 18/06 -> 25/06/26 (19/06 sexta ... 25/06 quinta)
     assert "VEIO DO DIA ANTERIOR" in d["auditoria"]
+
+
+def test_carga_que_voltou_da_rota_volta_com_o_motivo():
+    rote = dict(ROTE, nao_entregues={"A#1": {"obs": "cliente fechado", "quando": "17/06/2026 15:10",
+                                             "veiculo_nome": "BAÚ 1"}})
+    p = {x["id_item"]: x for x in pendentes_do_quadro([_c("A#1"), _c("B#1", peso=1000)], rote)}
+    assert set(p) == {"A#1", "B#1"} and p["A#1"]["peso_kg"] == 100
+    assert p["A#1"]["voltou_da_rota"] == "17/06 BAÚ 1: cliente fechado"
+    assert "VOLTOU DA ROTA" in p["A#1"]["auditoria"]
+    # o PDF de hoje trouxe a mesma linha: herda o motivo
+    juntos, _, herdadas = juntar_ao_quadro_novo([_c("A#1")], list(p.values()), "2026-06-18")
+    assert herdadas == 1 and next(x for x in juntos if x["id_item"] == "A#1")["voltou_da_rota"]

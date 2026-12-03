@@ -149,6 +149,20 @@ export async function fecharVeiculo(
   );
 }
 
+/** Carga saiu na rota mas voltou sem entregar (com o motivo); naoEntregue=false desfaz. */
+export async function marcarNaoEntregue(
+  sessionId: string,
+  idCarga: string,
+  obs: string,
+  naoEntregue: boolean,
+): Promise<MoverPedidoResponse> {
+  return request<MoverPedidoResponse>(`/sessions/${sessionId}/nao-entregue`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id_carga: idCarga, obs, nao_entregue: naoEntregue }),
+  });
+}
+
 /** Caminhão não saiu (motorista faltou / quebrou): a carga vai para a próxima rota. */
 export async function marcarNaoSaiu(
   sessionId: string,

@@ -54,6 +54,8 @@ export interface PedidoConsolidado {
   entrega_cliente_codigo?: string;
   /** Veio de um dia anterior sem sair (data ISO do 1º dia pendente) */
   pendente_desde?: string;
+  /** Saiu numa rota e voltou sem entregar (data, caminhão e motivo) */
+  voltou_da_rota?: string;
   /** Calculado pela API: CONSULTA_REPRESENTANTE, PAGAMENTO_ANTECIPADO, PESO_ZERADO */
   pendencias?: Pendencia[];
   motivo_parado?: string;
@@ -266,6 +268,8 @@ export interface Roteirizacao {
   veiculos_fechados?: string[];
   /** Caminhões que não saíram: a carga vai para a próxima rota */
   veiculos_nao_sairam?: string[];
+  /** id_carga -> estava num caminhão que saiu e voltou sem entregar */
+  nao_entregues?: Record<string, NaoEntregue>;
   /** Motorista/ajudante/placa por caminhão no dia (vai para o romaneio) */
   equipe_por_veiculo?: Record<string, EquipeVeiculo>;
   /** Resultado da última sugestão/montagem */
@@ -607,4 +611,14 @@ export interface SituacaoEmpresa {
   obs: string;
   item: string;
   descricao: string;
+}
+
+/** Carga que estava num caminhão que saiu, mas voltou sem entregar. */
+export interface NaoEntregue {
+  obs: string;
+  quando: string;
+  veiculo_id: string;
+  veiculo_nome: string;
+  cliente: string;
+  peso_kg: number;
 }

@@ -545,6 +545,11 @@ export function ParadaGrupo({
               <MapPinOff className="h-3 w-3" /> Sem localização no mapa
             </div>
           )}
+          {parada.ids.some((id) => propsCard(id).naoEntregue) && (
+            <div className="mt-1 rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
+              Não entregue (voltou) — abra as linhas para ver
+            </div>
+          )}
           {primeira.entrega_em && (
             <div className="mt-1 line-clamp-2 rounded bg-violet-500/10 px-1.5 py-0.5 text-[11px] font-medium text-violet-700">
               Entregar em: {primeira.entrega_em}

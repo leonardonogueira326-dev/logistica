@@ -19,6 +19,7 @@ import {
   roteirizar,
   roteirizarQuadro,
   fecharVeiculo,
+  marcarNaoEntregue,
   marcarNaoSaiu,
   definirEquipe,
   uploadSession,
@@ -121,6 +122,23 @@ export function useLogisticaSession(sessionId: string | null) {
       veiculoId: string;
       fechado: boolean;
     }) => fecharVeiculo(sid, veiculoId, fechado),
+    onSuccess: (data, { sid }) => {
+      queryClient.setQueryData(["roteirizacao", sid], data.roteirizacao);
+    },
+  });
+
+  const naoEntregueMutation = useMutation({
+    mutationFn: ({
+      sid,
+      idCarga,
+      obs,
+      naoEntregue,
+    }: {
+      sid: string;
+      idCarga: string;
+      obs: string;
+      naoEntregue: boolean;
+    }) => marcarNaoEntregue(sid, idCarga, obs, naoEntregue),
     onSuccess: (data, { sid }) => {
       queryClient.setQueryData(["roteirizacao", sid], data.roteirizacao);
     },
@@ -289,6 +307,7 @@ export function useLogisticaSession(sessionId: string | null) {
     recomecarMutation,
     fecharMutation,
     naoSaiuMutation,
+    naoEntregueMutation,
     equipeMutation,
     moverMutation,
     anteciparMutation,

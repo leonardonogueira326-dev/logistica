@@ -22,6 +22,7 @@ from api.schemas import (  # noqa: E402
     DividirCargaSchema,
     EquipeVeiculoSchema,
     FecharVeiculoSchema,
+    NaoEntregueSchema,
     NaoSaiuSchema,
     MoverPedidoSchema,
     MoverLoteSchema,
@@ -84,6 +85,12 @@ def fechar_veiculo(session_id: str, veiculo_id: str, body: FecharVeiculoSchema) 
 def marcar_nao_saiu(session_id: str, veiculo_id: str, body: NaoSaiuSchema) -> MoverPedidoResponseSchema:
     """Motorista faltou / caminhão quebrou: a carga passa para o próximo dia."""
     return _operar_divisao(session_id, lambda m: m.marcar_nao_saiu(veiculo_id, body.nao_saiu))
+
+
+@router.post("/{session_id}/nao-entregue", response_model=MoverPedidoResponseSchema)
+def marcar_nao_entregue(session_id: str, body: NaoEntregueSchema) -> MoverPedidoResponseSchema:
+    """Carga estava na rota mas voltou sem entregar (com o motivo): volta no próximo quadro."""
+    return _operar_divisao(session_id, lambda m: m.marcar_nao_entregue(body.id_carga, body.obs, body.nao_entregue))
 
 
 @router.get("/{session_id}/roteirizacao", response_model=RoteirizacaoSchema)

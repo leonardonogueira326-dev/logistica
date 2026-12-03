@@ -190,6 +190,7 @@ function alertasDaEmpresa(c: PedidoConsolidado): Alerta[] {
 /** Tudo o que o operador precisa ver numa linha, em uma lista só. */
 function alertasDa(c: PedidoConsolidado): Alerta[] {
   const out: Alerta[] = [...alertasDaEmpresa(c)];
+  if (c.voltou_da_rota) out.push({ texto: `Voltou da rota: ${c.voltou_da_rota}`, tom: "aviso" });
   const leitura = motivoLeitura(c);
   if (leitura)
     out.push({ texto: leitura, tom: c.status_ia === COD_PROCESSANDO_IA ? "info" : "erro" });

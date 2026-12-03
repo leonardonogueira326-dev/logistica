@@ -44,6 +44,7 @@ class PedidoConsolidadoSchema(BaseModel):
     entrega_cliente_codigo: str = ""
     # Veio de um dia anterior sem sair (data ISO do 1º dia em que ficou pendente)
     pendente_desde: str = ""
+    voltou_da_rota: str = ""
     # Calculadas na leitura (pendencias.py): o que segura a linha fora da rota
     pendencias: list[str] = Field(default_factory=list)
     motivo_parado: str = ""
@@ -152,6 +153,13 @@ class NaoSaiuSchema(BaseModel):
     nao_saiu: bool = True
 
 
+class NaoEntregueSchema(BaseModel):
+    """Item estava num caminhão que saiu mas voltou sem entregar."""
+    id_carga: str
+    obs: str = ""
+    nao_entregue: bool = True
+
+
 class UploadResponseSchema(BaseModel):
     session_id: str
     files_saved: list[str]
@@ -240,6 +248,8 @@ class RoteirizacaoSchema(BaseModel):
     viagens_retorno_habilitadas: list[str] = Field(default_factory=list)
     veiculos_fechados: list[str] = Field(default_factory=list)
     veiculos_nao_sairam: list[str] = Field(default_factory=list)
+    # id_carga -> {obs, quando, veiculo_id, veiculo_nome, cliente, peso_kg}: saiu e voltou
+    nao_entregues: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # vid -> {motorista, ajudante, placa}
     equipe_por_veiculo: dict[str, dict[str, str]] = Field(default_factory=dict)
     mensagem: str = ""
