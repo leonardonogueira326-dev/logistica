@@ -56,6 +56,8 @@ def _consultar_github(raiz: Path) -> None:
             capture_output=True,
             text=True,
             timeout=30,
+            # servidor roda no pythonw (sem console): sem isto o git abre uma janela preta
+            creationflags=0x08000000 if os.name == "nt" else 0,  # CREATE_NO_WINDOW
         )
         if r.returncode == 0 and r.stdout.strip():
             # "estavel" = última versão em que os testes do GitHub passaram; sem ela, a main
