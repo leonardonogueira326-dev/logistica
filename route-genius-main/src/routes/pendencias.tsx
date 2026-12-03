@@ -33,6 +33,7 @@ import {
 } from "@/lib/logistica-types";
 import { dataBR, kg, mensagemComercial, textoPendenteDesde } from "@/lib/mensagens";
 import { cn } from "@/lib/utils";
+import { useTelaPequena } from "@/hooks/use-tela-pequena";
 
 export const Route = createFileRoute("/pendencias")({
   head: () => ({ meta: [{ title: "Conferência" }] }),
@@ -269,6 +270,8 @@ function PendenciasPage() {
   const [drafts, setDrafts] = useState<Record<string, PedidoConsolidado>>({});
   const [salvarRegras, setSalvarRegras] = useState<Record<string, boolean>>({});
   const [aberta, setAberta] = useState<string | null>(null);
+  // Celular: lista em cartões (consulta); tocar abre os detalhes da linha.
+  const telaPequena = useTelaPequena();
   const [pesos, setPesos] = useState<Record<string, string>>({});
   const [transps, setTransps] = useState<Record<string, string>>({});
   const [salvandoTransp, setSalvandoTransp] = useState(false);
@@ -566,7 +569,7 @@ function PendenciasPage() {
             </button>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
           <Keyboard className="w-3.5 h-3.5" /> ↑ ↓ navega · <b>Enter</b> confere e desce ·{" "}
           <b>Espaço</b> abre os detalhes
         </div>
@@ -589,7 +592,84 @@ function PendenciasPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+      {telaPequena && (
+        <ul className="space-y-2">
+          {visiveis.map((c) => {
+            const d = linha(c);
+            const ok = c.conferida === "SIM";
+            const alertas = alertasDa(c);
+            const id = idLinha(c);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => setAberta(id)}
+                  className={cn(
+                    "w-full rounded-lg border bg-card p-3 text-left",
+                    !ok && alertas.some((a) => a.tom === "erro") && "border-destructive/40",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium leading-tight">{d.cliente}</div>
+                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                        {c.seq_solicitacao} · {c.numero_pedido}
+                        {c.of_ano ? ` · OF ${c.of_ano}` : ""}
+                      </div>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium",
+                        ok
+                          ? "bg-emerald-500/10 text-emerald-700"
+                          : "bg-amber-500/10 text-amber-800",
+                      )}
+                    >
+                      {ok ? "Conferida" : "Falta conferir"}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {cidadeDe(d)} · {kg(c.peso_kg)} ·{" "}
+                    {empresaRemessa(d)
+                      ? `Industrialização (${empresaRemessa(d)})`
+                      : (ROTULO_FRETE[d.status] ?? d.status)}
+                  </div>
+                  {alertas.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5">
+                      {alertas.map((a, k) => (
+                        <li
+                          key={k}
+                          className={cn(
+                            "text-xs leading-snug",
+                            a.tom === "erro" && "text-destructive",
+                            a.tom === "aviso" && "text-amber-700",
+                            a.tom === "info" && "text-muted-foreground",
+                            a.tom === "ok" && "text-emerald-700",
+                          )}
+                        >
+                          • {a.texto}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+          {!visiveis.length && (
+            <li className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
+              {filtro === "faltam" ? "Tudo conferido." : "Nenhuma linha neste filtro."}
+            </li>
+          )}
+        </ul>
+      )}
+
+      <div
+        className={cn(
+          "overflow-x-auto rounded-xl border bg-card shadow-sm",
+          telaPequena && "hidden",
+        )}
+      >
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
