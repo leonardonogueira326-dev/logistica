@@ -140,9 +140,56 @@ function alertasDasFrases(c: PedidoConsolidado): Alerta[] {
   return out;
 }
 
+/** dd/mm/aa ou dd/mm/aaaa -> "dd/mm/aa" (para comparar datas do PDF e do sistema). */
+const dataCurta = (d?: string) => {
+  const m = String(d ?? "").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  return m ? `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${m[3].slice(-2)}` : "";
+};
+
+/** Observação do item no sistema, sem o "Aplicação: ..." (que não interessa à logística). */
+const obsUtil = (obs?: string) => {
+  const t = String(obs ?? "").trim();
+  const m = t.match(/\bOBS\s*:\s*(.+)$/i);
+  if (m) return m[1].trim();
+  const aplic = t.match(/^aplica[cç][aã]o\s*:\s*(.*)$/i);
+  if (!aplic) return t;
+  // "Aplicação: MOLAS" não interessa; texto longo depois dela é recado (ex.: "cliente retira segunda")
+  return aplic[1].trim().split(/\s+/).length > 3 ? aplic[1].trim() : "";
+};
+
+/** O que o sistema da empresa diz desta linha agora (pasta "banco de informação"). */
+function alertasDaEmpresa(c: PedidoConsolidado): Alerta[] {
+  const out: Alerta[] = [];
+  const st = (c.cliente_status ?? "").toUpperCase();
+  const tel = c.cliente_telefone ? ` — tel. ${c.cliente_telefone}` : "";
+  if (st === "BLOQUEADO")
+    out.push({ texto: `Cliente BLOQUEADO no sistema da empresa${tel}`, tom: "erro" });
+  else if (st === "INATIVO")
+    out.push({ texto: `Cliente inativo no sistema da empresa${tel}`, tom: "aviso" });
+  const e = c.empresa;
+  if (!e) return out;
+  const item = e.status_item.toLowerCase();
+  if (item.startsWith("cancel") || e.status_pedido.toLowerCase().startsWith("cancel"))
+    out.push({ texto: "Item CANCELADO no sistema da empresa — não carregar", tom: "erro" });
+  else if (item.startsWith("entreg") || e.saldo <= 0)
+    out.push({ texto: "Sistema: já faturado (sem saldo a faturar)", tom: "ok" });
+  else
+    out.push({
+      texto: `Sistema: saldo a faturar ${e.saldo.toLocaleString("pt-BR")} ${e.unidade.toLowerCase()}`,
+      tom: "info",
+    });
+  const pdf = dataCurta(c.data_producao);
+  const sis = dataCurta(e.data_producao);
+  if (pdf && sis && pdf !== sis)
+    out.push({ texto: `Dt. produção mudou no sistema: ${pdf} → ${sis}`, tom: "aviso" });
+  const obs = obsUtil(e.obs);
+  if (obs) out.push({ texto: `Obs. do pedido: ${obs}`, tom: "info" });
+  return out;
+}
+
 /** Tudo o que o operador precisa ver numa linha, em uma lista só. */
 function alertasDa(c: PedidoConsolidado): Alerta[] {
-  const out: Alerta[] = [];
+  const out: Alerta[] = [...alertasDaEmpresa(c)];
   const leitura = motivoLeitura(c);
   if (leitura)
     out.push({ texto: leitura, tom: c.status_ia === COD_PROCESSANDO_IA ? "info" : "erro" });

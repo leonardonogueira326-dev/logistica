@@ -57,6 +57,11 @@ export interface PedidoConsolidado {
   /** Calculado pela API: CONSULTA_REPRESENTANTE, PAGAMENTO_ANTECIPADO, PESO_ZERADO */
   pendencias?: Pendencia[];
   motivo_parado?: string;
+  /** Situação atual do item no sistema da empresa (pasta "banco de informação") */
+  empresa?: SituacaoEmpresa | null;
+  /** Cadastro do cliente no sistema da empresa: ATIVO / INATIVO / BLOQUEADO */
+  cliente_status?: string;
+  cliente_telefone?: string;
   cliente: string;
   cliente_codigo: string;
   peso_kg: number;
@@ -588,4 +593,18 @@ export interface PedidoManualBody {
   status?: string;
   data_prevista_recebimento?: string;
   motivo_atraso?: string;
+}
+
+/** Item do pedido no sistema da empresa (itens com saldo a faturar). */
+export interface SituacaoEmpresa {
+  status_item: string;
+  status_pedido: string;
+  saldo: number;
+  quantidade: number;
+  unidade: string;
+  data_producao: string;
+  data_entrega: string;
+  obs: string;
+  item: string;
+  descricao: string;
 }

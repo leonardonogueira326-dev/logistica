@@ -36,6 +36,7 @@ from pendencias import (  # noqa: E402
 from equipe import nomes_conhecidos, frota_cadastrada  # noqa: E402
 from romaneio_planilha import gerar_romaneio_planilha  # noqa: E402
 import geocodificacao  # noqa: E402
+import dados_empresa  # noqa: E402
 from param_manager import carregar_parametros  # noqa: E402
 from historico_manager import arquivar_sessao, chave_linha_solicitacao  # noqa: E402
 from conferencia_frete import evidencia as evidencia_frete  # noqa: E402
@@ -72,12 +73,26 @@ def _limite_consulta() -> int:
     return int(carregar_parametros().get("antecedencia_consulta_dias_uteis", 3))
 
 
+def _contexto_empresa() -> tuple[dict | None, dict]:
+    """(situação dos itens no sistema da empresa, cadastro de clientes) — uma vez por chamada."""
+    try:
+        situacao = dados_empresa.situacao_itens()
+    except Exception:  # noqa: BLE001 — a pasta da empresa nunca derruba a tela
+        situacao = None
+    try:
+        clientes = obter_lookup_clientes(str(dados_empresa.RAIZ))
+    except Exception:  # noqa: BLE001
+        clientes = {}
+    return situacao, clientes
+
+
 def _consolidado_com_pendencias(
     c: PedidoConsolidado,
     limite: int | None = None,
     geo: tuple[dict, dict] | None = None,
     memoria_frete: dict | None = None,
     dic_frases: dict | None = None,
+    empresa: tuple[dict | None, dict] | None = None,
 ) -> PedidoConsolidadoSchema:
     limite = _limite_consulta() if limite is None else limite
     dados = asdict(c)
@@ -94,7 +109,20 @@ def _consolidado_com_pendencias(
         evidencia_frete=texto_ev,
         evidencia_nivel=nivel_ev,
         frases=analisar_frases(c.observacao_comercial, dic_frases),
+        **_dados_da_empresa(c, empresa),
     )
+
+
+def _dados_da_empresa(c: PedidoConsolidado, empresa: tuple[dict | None, dict] | None) -> dict:
+    if empresa is None:
+        return {}
+    situacao, clientes = empresa
+    cli = clientes.get(normalizar_codigo_cliente(c.cliente_codigo or "")) or {}
+    return {
+        "empresa": dados_empresa.situacao_da_linha(c.numero_pedido, situacao),
+        "cliente_status": cli.get("status_cliente", ""),
+        "cliente_telefone": cli.get("telefone", ""),
+    }
 
 
 def _geo_contexto() -> tuple[dict, dict]:

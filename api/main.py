@@ -111,6 +111,12 @@ def _preparar_banco() -> None:
         try:
             armazenamento.importar_tudo()
             armazenamento._backup_se_virou_o_dia()
+        except Exception:  # noqa: BLE001
+            pass
+        try:  # já deixa pronta a situação dos itens no sistema da empresa
+            import dados_empresa
+
+            dados_empresa.situacao_itens()
         except Exception:  # noqa: BLE001 — nunca impede o sistema de abrir
             pass
 

@@ -47,6 +47,11 @@ class PedidoConsolidadoSchema(BaseModel):
     # Calculadas na leitura (pendencias.py): o que segura a linha fora da rota
     pendencias: list[str] = Field(default_factory=list)
     motivo_parado: str = ""
+    # Sistema da empresa (pasta "banco de informação"): situação atual do item
+    # {status_item, status_pedido, saldo, quantidade, unidade, data_producao, obs, ...}
+    empresa: Optional[dict[str, Any]] = None
+    cliente_status: str = ""  # ATIVO / INATIVO / BLOQUEADO
+    cliente_telefone: str = ""
     cliente: str = ""
     cliente_codigo: str = ""
     peso_kg: float = 0.0

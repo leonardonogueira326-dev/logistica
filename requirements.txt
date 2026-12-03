@@ -10,3 +10,4 @@ python-multipart
 pydantic
 ortools
 eval_type_backport
+python-calamine
