@@ -12,17 +12,38 @@ import {
   Radio,
   PanelLeftClose,
   PanelLeftOpen,
+  Users,
+  ShieldAlert,
 } from "lucide-react";
+import { MenuUsuario } from "@/components/MenuUsuario";
+import { useSessao } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { HistoricoSearch } from "@/components/HistoricoSearch";
 
 const navItems = [
-  { to: "/", label: "Resumo Executivo", icon: LayoutDashboard },
-  { to: "/setup", label: "Mesa de Comando", icon: Settings2 },
-  { to: "/upload", label: "Upload & Processamento", icon: Upload },
-  { to: "/pendencias", label: "Conferência", icon: ClipboardCheck },
-  { to: "/roteirizar", label: "Roteirizar", icon: TruckIcon },
+  { to: "/", label: "Resumo Executivo", icon: LayoutDashboard, soAdmin: false },
+  { to: "/setup", label: "Mesa de Comando", icon: Settings2, soAdmin: true },
+  { to: "/upload", label: "Upload & Processamento", icon: Upload, soAdmin: false },
+  { to: "/pendencias", label: "Conferência", icon: ClipboardCheck, soAdmin: false },
+  { to: "/roteirizar", label: "Roteirizar", icon: TruckIcon, soAdmin: false },
+  { to: "/usuarios", label: "Usuários", icon: Users, soAdmin: true },
 ] as const;
+
+const SO_ADMIN = new Set<string>(navItems.filter((i) => i.soAdmin).map((i) => i.to));
+
+function SoAdministrador() {
+  return (
+    <div className="flex h-full items-center justify-center p-10">
+      <div className="max-w-sm text-center">
+        <ShieldAlert className="mx-auto h-8 w-8 text-muted-foreground" />
+        <h2 className="mt-3 font-semibold">Só administrador</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Esta tela muda a configuração do sistema. Peça a um administrador.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** Status REAL da IA local (Ollama), consultado na API a cada minuto. */
 function StatusIA() {
@@ -338,6 +359,9 @@ function QuadroDoDia() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const admin = useSessao().data?.usuario?.perfil === "ADMIN";
+  const itensVisiveis = navItems.filter((i) => admin || !i.soAdmin);
+  const bloqueada = !admin && SO_ADMIN.has(pathname.replace(/\/$/, "") || "/");
   // A página-base do modo servidor é pré-gerada em "/": depois de abrir, o menu
   // é redesenhado (key) para marcar a tela certa.
   const [montado, setMontado] = useState(false);
@@ -387,7 +411,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="px-3 pb-2 text-[10px] uppercase tracking-widest text-sidebar-foreground/50">
             Operação
           </div>
-          {navItems.map((item) => {
+          {itensVisiveis.map((item) => {
             const active = pathname === item.to;
             const Icon = item.icon;
             return (
@@ -446,9 +470,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-3">
             <HistoricoSearch />
+            <MenuUsuario />
           </div>
         </header>
-        <main className="flex-1 overflow-auto">{children}</main>
+        <main className="flex-1 overflow-auto">{bloqueada ? <SoAdministrador /> : children}</main>
       </div>
     </div>
   );

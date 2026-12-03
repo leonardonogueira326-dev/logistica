@@ -313,6 +313,8 @@ function SetupPage() {
                     <th className="py-2">Nome</th>
                     <th className="py-2">Capacidade (kg)</th>
                     <th className="py-2">Tipo</th>
+                    <th className="py-2">Motorista fixo</th>
+                    <th className="py-2">Ajudante fixo</th>
                     <th className="py-2 text-center">Ativo</th>
                     <th className="py-2 w-10" />
                   </tr>
@@ -320,7 +322,7 @@ function SetupPage() {
                 <tbody>
                   {config.frota.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-muted-foreground text-xs">
+                      <td colSpan={9} className="py-8 text-center text-muted-foreground text-xs">
                         Nenhum veículo cadastrado.
                       </td>
                     </tr>
@@ -368,6 +370,37 @@ function SetupPage() {
                           <option value="SYDER">SYDER</option>
                         </select>
                       </td>
+                      {(["motorista", "ajudante"] as const).map((campo) => {
+                        const pessoas = (
+                          config.equipe?.[campo === "motorista" ? "motoristas" : "ajudantes"] ?? []
+                        )
+                          .map((p) => p.nome.trim().toUpperCase())
+                          .filter(Boolean);
+                        const atual = (v[campo] ?? "").toUpperCase();
+                        const opcoes =
+                          atual && !pessoas.includes(atual) ? [atual, ...pessoas] : pessoas;
+                        return (
+                          <td key={campo} className="py-2">
+                            <select
+                              className={cn(inputCls, "min-w-36")}
+                              value={atual}
+                              onChange={(e) => updateVeiculo(i, campo, e.target.value)}
+                              title={
+                                pessoas.length === 0
+                                  ? "Cadastre os nomes na aba de motoristas e ajudantes"
+                                  : "Todo quadro novo já vem com esta pessoa; dá para trocar no dia"
+                              }
+                            >
+                              <option value="">—</option>
+                              {opcoes.map((n) => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        );
+                      })}
                       <td className="py-2">
                         <div className="flex justify-center">
                           <Toggle

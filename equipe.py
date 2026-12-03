@@ -1,8 +1,10 @@
 """
 Motorista, ajudante e placa de cada caminhão no dia (vai para o romaneio).
 
-A última equipe usada em cada caminhão vira sugestão para o próximo dia
-(data/equipe_padrao.json); a placa vem do cadastro da frota (Mesa de Comando).
+Todo quadro novo já vem com a equipe FIXA de cada caminhão (Mesa de Comando →
+Frota: motorista e ajudante). Sem equipe fixa cadastrada, vale a última usada
+naquele caminhão (data/equipe_padrao.json). A placa vem do cadastro da frota.
+Trocar no dia (alguém faltou) muda só aquele quadro, não o cadastro.
 """
 
 from __future__ import annotations
@@ -41,18 +43,19 @@ def lembrar(veiculo_id: str, equipe: dict[str, str]) -> None:
 
 
 def equipe_inicial() -> dict[str, dict[str, str]]:
-    """Sugestão para um quadro novo: última equipe de cada caminhão + placa do cadastro."""
+    """Equipe de um quadro novo: a fixa do cadastro; sem ela, a última usada."""
     padrao = carregar_padrao()
     equipe: dict[str, dict[str, str]] = {}
     for v in frota_cadastrada():
         vid = str(v.get("id", ""))
         if not vid:
             continue
+        ultima = padrao.get(vid, {})
         equipe[vid] = {
-            "motorista": padrao.get(vid, {}).get("motorista", ""),
-            "ajudante": padrao.get(vid, {}).get("ajudante", ""),
-            "placa": str(v.get("placa", "") or ""),
+            campo: (str(v.get(campo, "") or "").strip().upper() or ultima.get(campo, ""))
+            for campo in ("motorista", "ajudante")
         }
+        equipe[vid]["placa"] = str(v.get("placa", "") or "")
     return equipe
 
 
@@ -71,11 +74,32 @@ def nomes_conhecidos() -> dict[str, list[str]]:
             nome = str(eq.get(campo, "") or "").strip().upper()
             if nome and nome not in out[lista]:
                 out[lista].append(nome)
+    cadastro = _equipe_cadastrada()
     for v in frota_cadastrada():
         placa = str(v.get("placa", "") or "").strip().upper()
         if placa and placa not in out["placas"]:
             out["placas"].append(placa)
+        for campo, lista in (("motorista", "motoristas"), ("ajudante", "ajudantes")):
+            cadastro[lista].append(str(v.get(campo, "") or ""))
+    for lista, nomes in cadastro.items():  # Mesa de Comando → Motoristas e ajudantes
+        for nome in nomes:
+            nome = nome.strip().upper()
+            if nome and nome not in out[lista]:
+                out[lista].append(nome)
     return {k: sorted(v) for k, v in out.items()}
+
+
+def _equipe_cadastrada() -> dict[str, list[str]]:
+    try:
+        from config_operacional import carregar_configuracao
+
+        eq = carregar_configuracao().get("equipe", {}) or {}
+    except Exception:  # noqa: BLE001
+        eq = {}
+    return {
+        lista: [str(p.get("nome", "")) for p in (eq.get(lista) or []) if isinstance(p, dict)]
+        for lista in ("motoristas", "ajudantes")
+    }
 
 
 def guardar_nomes(equipe: dict[str, str]) -> None:

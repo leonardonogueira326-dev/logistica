@@ -14,6 +14,9 @@ os.environ.setdefault("LOGISTICA_SEM_GEO_AUTO", "1")
 # Testes usam arquivos soltos; o banco local tem testes próprios (test_armazenamento.py)
 os.environ.setdefault("LOGISTICA_SEM_BANCO", "1")
 
+# Os testes do quadro chamam a API direto; o login tem testes próprios (test_login.py)
+os.environ.setdefault("LOGISTICA_SEM_LOGIN", "1")
+
 
 def trocar_no_quadro(monkeypatch, nome: str, valor) -> None:
     """Troca um nome em todos os módulos do quadro que o usam (rotas + regras)."""

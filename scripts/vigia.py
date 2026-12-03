@@ -36,6 +36,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 PORTA = int(os.environ.get("LOGISTICA_PORTA", "8000"))
 PORTA_TRAVA = PORTA + 7919  # só para garantir um vigia por vez
 URL = f"http://127.0.0.1:{PORTA}"
+# Aberto para a rede da empresa (outros PCs entram com login e senha).
+# LOGISTICA_HOST=127.0.0.1 volta a aceitar só este PC.
+HOST = os.environ.get("LOGISTICA_HOST", "0.0.0.0")
 CONFERIR_VERSAO_S = 600
 SINCRONIZAR_S = 1800
 OCIOSO_S = 180
@@ -174,7 +177,7 @@ def ligar_servidor() -> subprocess.Popen:
     env.setdefault("LOGISTICA_OLLAMA_MODEL", "qwen2.5:3b")
     env["LOGISTICA_VIGIA"] = "1"
     return subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", str(PORTA)],
+        [sys.executable, "-m", "uvicorn", "api.main:app", "--host", HOST, "--port", str(PORTA)],
         cwd=RAIZ, stdout=saida, stderr=subprocess.STDOUT, env=env, **SEM_JANELA,
     )
 

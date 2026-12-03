@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as UploadRouteImport } from './routes/upload'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as RoteirizarRouteImport } from './routes/roteirizar'
 import { Route as PendenciasRouteImport } from './routes/pendencias'
 import { Route as IndexRouteImport } from './routes/index'
 
+const UsuariosRoute = UsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UploadRoute = UploadRouteImport.update({
   id: '/upload',
   path: '/upload',
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/roteirizar': typeof RoteirizarRoute
   '/setup': typeof SetupRoute
   '/upload': typeof UploadRoute
+  '/usuarios': typeof UsuariosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/roteirizar': typeof RoteirizarRoute
   '/setup': typeof SetupRoute
   '/upload': typeof UploadRoute
+  '/usuarios': typeof UsuariosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,27 @@ export interface FileRoutesById {
   '/roteirizar': typeof RoteirizarRoute
   '/setup': typeof SetupRoute
   '/upload': typeof UploadRoute
+  '/usuarios': typeof UsuariosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/pendencias' | '/roteirizar' | '/setup' | '/upload'
+  fullPaths:
+    | '/'
+    | '/pendencias'
+    | '/roteirizar'
+    | '/setup'
+    | '/upload'
+    | '/usuarios'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/pendencias' | '/roteirizar' | '/setup' | '/upload'
-  id: '__root__' | '/' | '/pendencias' | '/roteirizar' | '/setup' | '/upload'
+  to: '/' | '/pendencias' | '/roteirizar' | '/setup' | '/upload' | '/usuarios'
+  id:
+    | '__root__'
+    | '/'
+    | '/pendencias'
+    | '/roteirizar'
+    | '/setup'
+    | '/upload'
+    | '/usuarios'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,10 +99,18 @@ export interface RootRouteChildren {
   RoteirizarRoute: typeof RoteirizarRoute
   SetupRoute: typeof SetupRoute
   UploadRoute: typeof UploadRoute
+  UsuariosRoute: typeof UsuariosRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/usuarios': {
+      id: '/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof UsuariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/upload': {
       id: '/upload'
       path: '/upload'
@@ -125,6 +155,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoteirizarRoute: RoteirizarRoute,
   SetupRoute: SetupRoute,
   UploadRoute: UploadRoute,
+  UsuariosRoute: UsuariosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

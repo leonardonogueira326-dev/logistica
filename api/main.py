@@ -12,6 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from api.routers.auth import router as auth_router  # noqa: E402
 from api.routers.sessions import router as sessions_router  # noqa: E402
 from api.routers.quadro_mapa import router as quadro_mapa_router  # noqa: E402
 from api.routers.quadro_montagem import router as quadro_montagem_router  # noqa: E402
@@ -71,6 +72,51 @@ async def uma_operacao_por_quadro(request, call_next):
         trava.release()
 
 
+# Login: toda a API exige usuário logado (cookie de sessão), menos o que a
+# tela de entrada e o vigia usam. Mesa de Comando e usuários: só ADMIN.
+# Fica por fora da trava do quadro (registrado depois = roda antes).
+import armazenamento  # noqa: E402
+import usuarios  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+from api.routers.auth import COOKIE as _COOKIE_SESSAO, LOCAIS as _LOCAIS  # noqa: E402
+
+_ABERTAS = {
+    "/api/auth/eu", "/api/auth/login", "/api/auth/sair", "/api/auth/primeiro-admin",
+    "/api/health", "/api/saude", "/api/versao",
+}
+_SO_DESTE_PC = {("POST", "/api/sincronizacao"), ("GET", "/api/sincronizacao")}  # o vigia
+
+
+def _so_admin(metodo: str, caminho: str) -> bool:
+    if caminho.startswith("/api/usuarios"):
+        return True
+    return metodo != "GET" and caminho.startswith(("/api/config", "/api/setup"))
+
+
+@app.middleware("http")
+async def exige_login(request, call_next):
+    caminho = request.url.path.rstrip("/") or "/"
+    if not caminho.startswith("/api/") or caminho in _ABERTAS or usuarios.login_desligado():
+        return await call_next(request)
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    usuario = usuarios.usuario_da_sessao(request.cookies.get(_COOKIE_SESSAO))
+    if usuario is None:
+        cliente = request.client.host if request.client else ""
+        if (request.method, caminho) in _SO_DESTE_PC and cliente in _LOCAIS:
+            return await call_next(request)
+        return JSONResponse({"detail": "Entre com seu usuário e senha."}, status_code=401)
+    if _so_admin(request.method, caminho) and usuario["perfil"] != "ADMIN":
+        return JSONResponse({"detail": "Só administrador pode fazer isso."}, status_code=403)
+    request.state.usuario = usuario
+    marca = armazenamento.USUARIO_ATUAL.set(usuario["login"])
+    try:
+        return await call_next(request)
+    finally:
+        armazenamento.USUARIO_ATUAL.reset(marca)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -85,6 +131,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(sessions_router)
 app.include_router(quadro_mapa_router)
 app.include_router(quadro_montagem_router)
