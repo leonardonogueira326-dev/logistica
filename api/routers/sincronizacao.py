@@ -55,6 +55,12 @@ def sincronizar_agora() -> dict[str, object]:
     if not _rodando.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Já está sincronizando.")
     try:
+        try:  # bases mais novas na pasta da empresa entram antes de enviar ao outro PC
+            import dados_empresa
+
+            dados_empresa.atualizar_bases(RAIZ)
+        except Exception:  # noqa: BLE001
+            pass
         subprocess.run(["cmd", "/c", str(SCRIPT)], cwd=str(RAIZ), timeout=300,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

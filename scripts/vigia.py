@@ -196,8 +196,23 @@ def _marca_vigia() -> float:
         return 0.0
 
 
+def bases_da_empresa() -> None:
+    """Bases mais novas na pasta 'banco de informação' viram as do sistema (antes de sincronizar)."""
+    try:
+        if str(RAIZ) not in sys.path:
+            sys.path.insert(0, str(RAIZ))
+        import dados_empresa
+
+        copiadas = dados_empresa.atualizar_bases(RAIZ)
+        if copiadas:
+            log("bases do sistema da empresa atualizadas: " + ", ".join(copiadas))
+    except Exception as exc:  # noqa: BLE001
+        log(f"não consegui ler a pasta da empresa: {exc}")
+
+
 def ciclo_de_atualizacao() -> str:
     rodar_bat(r"scripts\atualizar_codigo.bat")
+    bases_da_empresa()
     rodar_bat(r"scripts\sincronizar_dados.bat")
     commit = commit_local()
     preparar_telas(commit)

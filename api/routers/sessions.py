@@ -58,6 +58,7 @@ from api.servicos.quadro import (  # noqa: E402
     _alocar_resolvidos,
     _aplicar_remessa_na_linha,
     _consolidado_com_pendencias,
+    _contexto_empresa,
     _desfazer_remessa_na_linha,
     _desfazer_transportadora,
     _find_file,
@@ -180,8 +181,8 @@ def ingest_session(
         linhas_novas=linhas_novas,
         resumo=ResumoIngestaoSchema(**payload["resumo"]),
         consolidados=[
-            _consolidado_com_pendencias(c, memoria_frete=mem, dic_frases=dic)
-            for mem, dic in [(carregar_memoria_frete(), carregar_frases())]
+            _consolidado_com_pendencias(c, memoria_frete=mem, dic_frases=dic, empresa=emp)
+            for mem, dic, emp in [(carregar_memoria_frete(), carregar_frases(), _contexto_empresa())]
             for c in consolidados_ativos
         ],
         avisos=avisos,
@@ -214,8 +215,8 @@ def list_consolidados(session_id: str) -> ConsolidadosListSchema:
         validated=validated,
         resumo=resumo,
         consolidados=[
-            _consolidado_com_pendencias(c, geo=geo, memoria_frete=mem, dic_frases=dic)
-            for mem, dic in [(carregar_memoria_frete(), carregar_frases())]
+            _consolidado_com_pendencias(c, geo=geo, memoria_frete=mem, dic_frases=dic, empresa=emp)
+            for mem, dic, emp in [(carregar_memoria_frete(), carregar_frases(), _contexto_empresa())]
             for c in consolidados
         ],
         avisos=avisos if isinstance(avisos, list) else [],
