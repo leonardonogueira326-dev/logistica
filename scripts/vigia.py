@@ -10,14 +10,19 @@ Chamado pelo ligar_sozinho.bat (que o Windows abre ao entrar no usuário):
 - sincroniza os dados 2 min depois de cada mudança e, de qualquer forma,
   a cada 30 min.
 
-Sai com 75 quando o próprio vigia foi atualizado (o .bat abre de novo) e com
-0 quando já existe outro vigia rodando. Registro em logs/vigia.log.
+Roda SEM JANELA (pythonw): não há janela para fechar por engano. Aberto por
+um console (ligar_sozinho.bat, python.exe), ele se reabre escondido e o
+console fecha. Para desligar de propósito: desligar.bat. Quando o próprio
+vigia é atualizado, ou se der erro, ele se reabre sozinho.
+Registro em logs/vigia.log.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import threading
+import traceback
 import shutil
 import socket
 import subprocess
@@ -37,6 +42,10 @@ OCIOSO_S = 180
 ENVIAR_APOS_S = int(os.environ.get("LOGISTICA_ENVIAR_APOS_S", "120"))
 SAIR_REABRIR = 75
 WINDOWS = os.name == "nt"
+# No Windows, comandos auxiliares (git, cmd, npm, netstat) sem abrir janela preta
+SEM_JANELA = {"creationflags": 0x08000000} if WINDOWS else {}  # CREATE_NO_WINDOW
+_desligar = threading.Event()
+_trava: socket.socket | None = None
 
 
 def log(msg: str) -> None:
@@ -55,7 +64,7 @@ def log(msg: str) -> None:
 
 def _git(*args: str, timeout: int = 60) -> str:
     try:
-        r = subprocess.run(["git", *args], cwd=RAIZ, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(["git", *args], cwd=RAIZ, capture_output=True, text=True, timeout=timeout, **SEM_JANELA)
         return r.stdout.strip() if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -78,7 +87,7 @@ def rodar_bat(nome: str, timeout: int = 900) -> int:
         return 0
     try:
         return subprocess.run(["cmd", "/c", nome], cwd=RAIZ, timeout=timeout,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **SEM_JANELA).returncode
     except (OSError, subprocess.SubprocessError) as exc:
         log(f"falha ao rodar {nome}: {exc}")
         return 1
@@ -135,7 +144,7 @@ def preparar_telas(commit: str) -> None:
         try:
             with open(RAIZ / "logs" / "build.log", "w", encoding="utf-8", errors="replace") as saida:
                 subprocess.run(["cmd", "/c", "npm run build"], cwd=RAIZ / "route-genius-main",
-                               stdout=saida, stderr=subprocess.STDOUT, timeout=900)
+                               stdout=saida, stderr=subprocess.STDOUT, timeout=900, **SEM_JANELA)
         except (OSError, subprocess.SubprocessError) as exc:
             log(f"falha ao preparar as telas: {exc}")
         if (dist / "client" / "_shell.html").exists():
@@ -149,13 +158,13 @@ def liberar_porta() -> None:
     if not WINDOWS:
         return
     try:
-        saida = subprocess.run(["netstat", "-ano"], capture_output=True, text=True, timeout=30).stdout
+        saida = subprocess.run(["netstat", "-ano"], capture_output=True, text=True, timeout=30, **SEM_JANELA).stdout
     except (OSError, subprocess.SubprocessError):
         return
     for linha in saida.splitlines():
         partes = linha.split()
         if len(partes) >= 5 and partes[1].endswith(f":{PORTA}") and "LISTENING" in partes:
-            subprocess.run(["taskkill", "/F", "/PID", partes[-1]], capture_output=True)
+            subprocess.run(["taskkill", "/F", "/PID", partes[-1]], capture_output=True, **SEM_JANELA)
 
 
 def ligar_servidor() -> subprocess.Popen:
@@ -166,7 +175,7 @@ def ligar_servidor() -> subprocess.Popen:
     env["LOGISTICA_VIGIA"] = "1"
     return subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", str(PORTA)],
-        cwd=RAIZ, stdout=saida, stderr=subprocess.STDOUT, env=env,
+        cwd=RAIZ, stdout=saida, stderr=subprocess.STDOUT, env=env, **SEM_JANELA,
     )
 
 
@@ -195,14 +204,84 @@ def ciclo_de_atualizacao() -> str:
     return commit
 
 
-def main() -> int:
-    trava = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+def _python_sem_janela() -> str:
+    """pythonw.exe ao lado do python atual (Windows); fora do Windows, o próprio python."""
+    atual = Path(sys.executable)
+    if WINDOWS and atual.name.lower() == "python.exe" and (atual.parent / "pythonw.exe").exists():
+        return str(atual.parent / "pythonw.exe")
+    return sys.executable
+
+
+def reabrir_escondido() -> None:
+    """Abre um vigia novo, sem janela e independente deste processo."""
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if WINDOWS else 0  # DETACHED | NEW_GROUP | NO_WINDOW
+    subprocess.Popen(
+        [_python_sem_janela(), str(Path(__file__).resolve()), "--reaberto"],
+        cwd=RAIZ, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=flags, close_fds=True,
+    )
+
+
+def _ouvir_pedidos(trava: socket.socket) -> None:
+    """desligar.bat conecta na porta da trava e manda 'desligar'."""
+    while True:
+        try:
+            conn, _ = trava.accept()
+        except OSError:
+            return
+        with conn:
+            try:
+                conn.settimeout(5)
+                if conn.recv(64).strip() == b"desligar":
+                    conn.sendall(b"ok")
+                    _desligar.set()
+            except OSError:
+                pass
+
+
+def pedir_desligar() -> bool:
+    """Usado pelo desligar.bat. True = havia um vigia e ele vai desligar."""
     try:
-        trava.bind(("127.0.0.1", PORTA_TRAVA))
-        trava.listen(1)
+        with socket.create_connection(("127.0.0.1", PORTA_TRAVA), timeout=5) as c:
+            c.sendall(b"desligar")
+            return c.recv(8) == b"ok"
     except OSError:
+        return False
+
+
+def _pegar_trava() -> socket.socket | None:
+    """Um vigia por vez. Reaberto: espera o anterior soltar a trava (até 30 s)."""
+    tentativas = 30 if "--reaberto" in sys.argv else 1
+    for i in range(tentativas):
+        trava = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            trava.bind(("127.0.0.1", PORTA_TRAVA))
+            trava.listen(4)
+            return trava
+        except OSError:
+            trava.close()
+            if i + 1 < tentativas:
+                time.sleep(1)
+    return None
+
+
+def _soltar_trava() -> None:
+    global _trava
+    if _trava is not None:
+        try:
+            _trava.close()
+        except OSError:
+            pass
+        _trava = None
+
+
+def main() -> int:
+    global _trava
+    trava = _trava = _pegar_trava()
+    if trava is None:
         print("O sistema já está ligado (outro vigia rodando).")
         return 0
+    threading.Thread(target=_ouvir_pedidos, args=(trava,), daemon=True).start()
 
     eu = _marca_vigia()
     log("vigia ligado")
@@ -220,7 +299,11 @@ def main() -> int:
     pendente = ""
 
     while True:
-        time.sleep(5)
+        if _desligar.wait(5):
+            log("desligando (pedido pelo desligar.bat)")
+            desligar_servidor(proc)
+            log("desligado")
+            return 0
         agora = time.time()
 
         if proc.poll() is not None:
@@ -272,8 +355,33 @@ def main() -> int:
             log(f"servidor ligado (versão {commit[:7]})")
 
 
-if __name__ == "__main__":
+def rodar() -> int:
+    if "--desligar" in sys.argv:
+        ok = pedir_desligar()
+        print("Sistema desligado." if ok else "O sistema já estava desligado.")
+        return 0
+    # Aberto por um console (ligar_sozinho.bat / python.exe): reabre sem janela e sai,
+    # e o console fecha. "--aqui" roda neste console mesmo (para testar).
+    if WINDOWS and "--aqui" not in sys.argv and _python_sem_janela() != sys.executable:
+        reabrir_escondido()
+        print("Sistema ligando em segundo plano (sem janela). Para desligar: desligar.bat")
+        return 0
     try:
-        sys.exit(main())
+        codigo = main()
     except KeyboardInterrupt:
-        sys.exit(0)
+        return 0
+    except Exception:  # noqa: BLE001 — erro inesperado: registra e reabre
+        log("erro no vigia: reabrindo em 10s\n" + traceback.format_exc())
+        time.sleep(10)
+        codigo = SAIR_REABRIR
+    _soltar_trava()
+    if codigo == SAIR_REABRIR:
+        if "--aqui" in sys.argv:
+            return SAIR_REABRIR
+        reabrir_escondido()
+        return 0
+    return codigo
+
+
+if __name__ == "__main__":
+    sys.exit(rodar())

@@ -36,3 +36,21 @@ def test_so_gravacao_do_sistema_dispara_o_envio():
     assert vigia.ultima_gravacao({"banco": {"ultima_alteracao": {"quando": agora, "origem": "sistema"}}})
     assert vigia.ultima_gravacao({"banco": {"ultima_alteracao": {"quando": agora, "origem": "sincronizacao"}}}) is None
     assert vigia.ultima_gravacao(None) is None and vigia.ultima_gravacao({"banco": {"ultima_alteracao": None}}) is None
+
+
+def test_desligar_sem_vigia_rodando(monkeypatch):
+    monkeypatch.setattr(vigia, "PORTA_TRAVA", 18999)
+    assert vigia.pedir_desligar() is False
+
+
+def test_trava_um_por_vez_e_desligar(monkeypatch):
+    import threading
+
+    monkeypatch.setattr(vigia, "PORTA_TRAVA", 18998)
+    t = vigia._pegar_trava()
+    assert t is not None and vigia._pegar_trava() is None
+    threading.Thread(target=vigia._ouvir_pedidos, args=(t,), daemon=True).start()
+    vigia._desligar.clear()
+    assert vigia.pedir_desligar() is True and vigia._desligar.wait(2)
+    t.close()
+    vigia._desligar.clear()
