@@ -54,3 +54,12 @@ def test_trava_um_por_vez_e_desligar(monkeypatch):
     assert vigia.pedir_desligar() is True and vigia._desligar.wait(2)
     t.close()
     vigia._desligar.clear()
+
+
+def test_esperar_sem_sistema_desiste(monkeypatch):
+    monkeypatch.setattr(vigia, "saude", lambda timeout=3: None)
+    monkeypatch.setattr(vigia.time, "sleep", lambda s: None)
+    monkeypatch.setattr(vigia.sys, "argv", ["vigia.py", "--esperar"])
+    assert vigia.rodar() == 1
+    monkeypatch.setattr(vigia, "saude", lambda timeout=3: {"ok": True})
+    assert vigia.rodar() == 0
